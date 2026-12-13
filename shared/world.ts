@@ -58,7 +58,7 @@ export function route(start:Point,end:Point){
   if(dist(a,end)<4)break
   for(const [dx,dy] of [[4,0],[-4,0],[0,4],[0,-4],[4,4],[4,-4],[-4,4],[-4,-4]]){
    const x=a.x+dx,y=a.y+dy,key=Math.round(x)+Math.round(y)*500
-   if(!seen.has(key)&&walkable(x,y)&&walkable(a.x+dx/2,a.y+dy/2)){
+   if(!seen.has(key)&&walkable(x,y)&&walkable(a.x+dx/2,a.y+dy/2)&&(!dx||!dy||(walkable(x,a.y)&&walkable(a.x,y)))){
     seen.add(key);q.push({x,y,prev:i})
    }
   }

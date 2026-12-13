@@ -48,12 +48,13 @@ io.on('connection',socket=>{
  let room=rooms.get(code)
  if(!room){
  const row=read.get(code) as {data:string}|undefined
- if(!row&&!a.create)return fail('没找到这座岛，请核对房间码')
+ if(!row&&a.create!==true)return fail('没找到这座岛，请核对房间码')
  room={...(row?JSON.parse(row.data):{s:newIsland(code),keys:[]}),controls:[null,null]} as Room
  }
  let token=typeof a.token==='string'?a.token:''
  i=room.keys.indexOf(hash(token))
  if(i<0){
+ if(token)return fail('个人密钥不匹配，请核对房间码和密钥')
  if(room.keys.length>=2)return fail('小岛已有两位主人，请用原来的浏览器或个人回岛密钥')
  token=randomBytes(18).toString('hex')
  i=room.keys.push(hash(token))-1
@@ -105,7 +106,7 @@ setInterval(()=>{
  const dx=aim?(aim.x-p.x)/d:c.dx,dy=aim?(aim.y-p.y)/d:c.dy
  if(!dx&&!dy)break
  const len=Math.min(steps,d,1.5);steps-=len
- const x=p.x+dx*len,y=p.y+dy*len
+ const x=aim&&d<=len?aim.x:p.x+dx*len,y=aim&&d<=len?aim.y:p.y+dy*len
  if(walkable(x,y)){p.x=x;p.y=y}
  else if(aim){c.path=[];c.target='';break}
  else if(walkable(x,p.y))p.x=x
