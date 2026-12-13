@@ -1,23 +1,49 @@
 <!doctype html>
-<html lang="zh-CN"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>我们的岛屿 · Our Little Island</title>
-<link rel="stylesheet" href="/client/style.css">
-</head><body>
-<canvas id="scene"></canvas>
-<section id="welcome">
-<h1 aria-label="我们的岛屿"><canvas id="logo" width="272" height="82"></canvas></h1>
-<nav id="choices"></nav>
-</section>
-<div id="tools"><button id="sound" aria-label="音乐"></button><button id="screen" aria-label="全屏"></button></div>
-<section id="hud" hidden>
-<div id="stats"><button id="info"></button><button id="room"></button></div>
-<div id="tray"><button id="guide" aria-label="岛民手册"></button><button id="bag" aria-label="背包"></button><button id="social" aria-label="互动"></button></div>
-<div id="joystick"><i></i></div>
-<button id="use" class="primary"></button>
-<div id="hint">点击设施自动前往 · WASD 移动 · E 互动</div>
-</section>
-<div id="overlay" hidden><section role="dialog" aria-modal="true"><header><h2></h2><button id="close" aria-label="关闭">×</button></header><main></main></section></div>
-<div id="notice" role="status"></div>
-<script type="module" src="/client/main.ts"></script>
-</body></html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <title>我们的岛屿 · Our Little Island</title>
+    <link rel="stylesheet" href="/client/style.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <section id="welcome">
+      <h1 aria-label="我们的岛屿">
+        <canvas id="logo" width="272" height="82"></canvas>
+      </h1>
+      <nav id="choices"></nav>
+    </section>
+    <div id="tools">
+      <button id="sound" aria-label="音乐"></button
+      ><button id="screen" aria-label="全屏"></button>
+    </div>
+    <section id="hud" hidden>
+      <div id="stats">
+        <button id="info"></button><button id="room"></button>
+      </div>
+      <div id="tray">
+        <button id="guide" aria-label="岛民手册"></button
+        ><button id="bag" aria-label="背包"></button
+        ><button id="social" aria-label="互动"></button>
+      </div>
+      <div id="joystick"><i></i></div>
+      <button id="use" class="primary"></button>
+      <div id="hint">点击设施自动前往 · WASD 移动 · E 互动</div>
+    </section>
+    <div id="overlay" hidden>
+      <section role="dialog" aria-modal="true">
+        <header>
+          <h2></h2>
+          <button id="close" aria-label="关闭">×</button>
+        </header>
+        <main></main>
+      </section>
+    </div>
+    <div id="notice" role="status"></div>
+    <script type="module" src="/client/main.ts"></script>
+  </body>
+</html>
