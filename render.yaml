@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: our-little-island
+    runtime: docker
+    plan: free
+    branch: feature/island-coop
+    autoDeployTrigger: 'off'
+    healthCheckPath: /health
+    envVars:
+      - key: ISLAND_KEY_A
+        sync: false
+      - key: ISLAND_KEY_B
+        sync: false
+      - key: ISLAND_EPHEMERAL
+        value: "1"
