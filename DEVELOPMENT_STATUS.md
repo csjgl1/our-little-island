@@ -33,3 +33,9 @@
 - 生产模式要求两把独立口令，保护游戏页面、Socket.IO 和备份。支持 Codespaces 启动脚本、Docker Compose 和 Render 配置。原 SQLite 表兼容，私人模式限一座新岛，已有旧岛首次绑定需原密钥。
 - 私人登录和备份测试 2 项通过。Linux WebKitGTK 2.52.6 已检查建岛、WebSocket 升级及背包。恢复任务后用独立数据目录执行 Codespaces 启动脚本，两台 844×390 触控模拟浏览器分别登录，确认两端收到 WebSocket world、同房 2/2 及备份下载。未实测托管商公网转发和实体 iPhone。
 - Docker 早期构建通过，加入挂载目录权限初始化后的最终构建因执行环境磁盘不足中止，恢复时 Docker 套接字不可用。Codespaces 路径不依赖该 Dockerfile。未开通任何收费主机。
+
+## 白屏排查与重新验证
+
+- 原入口的 GitHub 管理接口返回 403，无法取得公网转发状态、旧实例日志或口令文件。服务的 /health 注册在身份中间件之前，测试中能返回 JSON。Codespace 的 Active 状态不能证明服务已启动或链接可用。
+- GitHub Actions 首次通过的记录见 https://github.com/csjgl1/our-little-island/actions/runs/49213107696 。工作流运行 npm ci、生产构建、Node 测试、Chromium、WebKit 和 Docker build。后续增补了新磁盘恢复测试。双客户端录像见 docs/duo.mp4（两路实际 Chromium 画面并排，静音，临时房间）。
+- 本地验证了旧格式的两把测试口令轮换，旧口令均被拒绝、新口令均能登录，原存档内容一致。未对外部旧空间完成轮换。免费备用配置需要账户所有者授权，未部署到实际 Render 账户。两台实体 iPhone 验收仍待完成。

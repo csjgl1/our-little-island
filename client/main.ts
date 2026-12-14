@@ -146,6 +146,19 @@ function welcome() {
     button('join', img('key') + '加入小岛')
   resize()
 }
+function joinSession() {
+  socket.emit('enter', {
+    ...session,
+    copy: session.code ? read('save:' + session.code) : undefined,
+  })
+}
+socket.on('recovery', (code: string, copy: string) => {
+  try {
+    localStorage.setItem('save:' + code, copy)
+  } catch {
+    info('无法保存本机副本，请下载全岛备份')
+  }
+})
 function enter(create: boolean, code = '', name = '', token = '') {
   session = {
     create,
@@ -155,10 +168,10 @@ function enter(create: boolean, code = '', name = '', token = '') {
   }
   close()
   info('正在靠岸…')
-  if (socket.connected) socket.emit('enter', session)
+  if (socket.connected) joinSession()
   else socket.connect()
 }
-socket.on('connect', () => socket.emit('enter', session))
+socket.on('connect', () => joinSession())
 socket.on('connect_error', async () => {
   info('连接失败，正在重试…')
   try {

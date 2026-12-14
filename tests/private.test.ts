@@ -144,3 +144,17 @@ test('first scheduled snapshot preserves existing data', async () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('ephemeral storage restores only authentic matching snapshots into empty databases', async () => {
+  const { seal, recoverEmpty } = await import('../server/recovery.ts')
+  const db = new DatabaseSync(':memory:')
+  db.exec('CREATE TABLE islands (code TEXT PRIMARY KEY,data TEXT)')
+  const data = JSON.stringify({ s: { code: 'ABC123', coins: 58 } })
+  const copy = seal(data)
+  assert.equal(recoverEmpty(db, 'ABC123', 'x' + copy), false)
+  assert.equal(recoverEmpty(db, 'DEF234', copy), false)
+  assert.equal(recoverEmpty(db, 'ABC123', copy), true)
+  assert.equal(recoverEmpty(db, 'ABC123', copy), false)
+  assert.equal(db.prepare('SELECT data FROM islands').get()?.data, data)
+  db.close()
+})

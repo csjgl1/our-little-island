@@ -27,6 +27,8 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit
       - name: Two Chromium sessions and mobile touch
         run: CHROMIUM="$(node -p "require('playwright').chromium.executablePath()")" npm run test:browser
+      - name: Protected mobile sessions and fresh-disk recovery
+        run: node tests/mobile.mjs
       - name: WebKit lobby and reconnect
         run: node tests/webkit.mjs
       - name: Container build

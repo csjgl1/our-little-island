@@ -16,10 +16,12 @@ import {
   spot,
   reachable,
 } from '../shared/world.ts'
+import { seal, recoverEmpty } from './recovery.ts'
+const portable = guarded && process.env.ISLAND_EPHEMERAL === '1'
 const app = express()
 const http = createServer(app)
 const io = new Server(http, {
-  maxHttpBufferSize: 4096,
+  maxHttpBufferSize: portable ? 16384 : 4096,
   serveClient: false,
   pingInterval: 12000,
   pingTimeout: 12000,
@@ -93,7 +95,9 @@ type Room = {
 }
 const rooms = new Map<string, Room>()
 function save({ s, keys, owners }: Room) {
-  write.run(s.code, JSON.stringify({ s, keys, owners }))
+  const data = JSON.stringify({ s, keys, owners })
+  write.run(s.code, data)
+  if (portable) io.to(s.code).emit('recovery', s.code, seal(data))
 }
 function sync(r: Room) {
   io.to(r.s.code).emit('world', r.s, r.controls.map(Boolean))
@@ -152,6 +156,8 @@ io.on('connection', (socket) => {
     if (!/^[A-Z2-9]{6}$/.test(code)) return fail('请输入 6 位房间码')
     let room = rooms.get(code)
     if (!room) {
+      if (portable && !a.create && recoverEmpty(db, code, a.copy))
+        notice('已从这台设备的备份恢复')
       const row = read.get(code) as { data: string } | undefined
       if (!row && a.create !== true) return fail('没找到这座岛，请核对房间码')
       room = {

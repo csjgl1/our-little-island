@@ -2,12 +2,14 @@
 set -eu
 umask 077
 mkdir -p data
-if ! test -s data/两人登录.txt; then
+if ! grep -qs "^# rotated-v2$" data/两人登录.txt; then
   node --input-type=module <<'JS'
 import {randomBytes} from 'node:crypto'
-import {writeFileSync} from 'node:fs'
+import {writeFileSync,renameSync} from 'node:fs'
 const code=()=>randomBytes(18).toString('hex')
-writeFileSync('data/两人登录.txt','ISLAND_KEY_A='+code()+'\nISLAND_KEY_B='+code()+'\n',{flag:'wx',mode:0o600})
+const tmp='data/.keys-'+code()
+writeFileSync(tmp,'# rotated-v2\nISLAND_KEY_A='+code()+'\nISLAND_KEY_B='+code()+'\n',{flag:'wx',mode:0o600})
+renameSync(tmp,'data/两人登录.txt')
 JS
 fi
 # The forwarded port stays private until the owner chooses to share it.

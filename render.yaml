@@ -2,18 +2,14 @@ services:
   - type: web
     name: our-little-island
     runtime: docker
-    plan: starter
-    numInstances: 1
+    plan: free
+    branch: feature/island-coop
     autoDeployTrigger: 'off'
     healthCheckPath: /health
-    disk:
-      name: island-data
-      mountPath: /data
-      sizeGB: 1
     envVars:
       - key: ISLAND_KEY_A
         sync: false
       - key: ISLAND_KEY_B
         sync: false
-      - key: DATA_DIR
-        value: /data/island
+      - key: ISLAND_EPHEMERAL
+        value: "1"
