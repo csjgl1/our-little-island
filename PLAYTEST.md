@@ -1,27 +1,31 @@
-# 两部 iPhone 试玩 · 无需网页版编辑器
+# 两部 iPhone 试玩《月潮秘境》v0.2
 
-## 先停用曾经泄露口令的旧入口
+v0.1 已经能玩。为保护原来的岛，给 v0.2 单独建一个服务和一座测试岛。**不要在旧服务上点 Manual Deploy、改分支、改口令或删除服务。** 新版不会自动带入旧岛。建议先在旧岛点左上房间码 → 下载全岛备份，保存到「文件」。
 
-用旧账号在 Safari 打开 [GitHub Codespaces](https://github.com/codespaces)，找到 our-little-island，点旁边的 **… → Stop codespace**。不要删除，原 SQLite 存档仍在该空间。GitHub 对停止的空间有保留期限，注意删除提醒。分支更新不会改写正在运行的旧服务。更新后的启动脚本会在首次启动时轮换旧格式的口令文件，不动数据库。尚未取得现有空间的管理权限，无法远程确认轮换。
+## 一人用 Safari 配置一次
 
-## 新的临时试玩入口
+1. 打开 [Render 控制台](https://dashboard.render.com/)，登录原来的账号。右上 **＋ → Web Service**。选 **Git Provider → csjgl1 / our-little-island**。
+2. **Name** 填一个新名字，例如 `island-moon-tide-v02`。如重名，在后面加几个数字。**Language** 选 **Docker**。点 **Branch** 里的分支名或 ×，搜索并选 **feature/moon-tide-v02**。选 **Singapore**。**Root Directory** 留空，Dockerfile 用默认值。
+3. **Compute** 选 **Free · $0/month**，留意表单可能默认选中付费项。免费时数等额度在工作区内共享。若显示付费、要绑卡或没有免费额度，请停止。
+4. **Environment Variables → Add Environment Variable** 添加下表三行。前两行分别生成并保存两串不同的新口令，别把它们放在截图、聊天或代码里。
+5. 展开 **Advanced**，**Health Check Path** 填 `/health`，**Auto-Deploy** 如可选则选 **Off**。确认分支、免费档且没有付费磁盘后点 **Deploy Web Service**。
+6. 等 **Live**，点服务名下的 **https://…onrender.com**。这是两部手机共用的新版网址。第一次唤醒可能需要一分钟。登录后标题应有「月潮秘境」。如果没有，先核对分支。无须进入 Codespaces。
 
-需要一人登录 Render。另一人只需要最终游戏网址、自己的新口令和游戏房间码。不要复用旧口令，不要将新口令发到聊天或 GitHub。
+| KEY | VALUE |
+| --- | --- |
+| ISLAND_KEY_A | 点 Generate，私下保存给第一人。也可使用密码管理器生成的 24 位随机字母数字 |
+| ISLAND_KEY_B | 单独再生成一次，私下保存给第二人 |
+| ISLAND_EPHEMERAL | 输入数字 1，启用免费实例空盘时的加密恢复 |
 
-1. 用 Safari 打开 [Render 控制台](https://dashboard.render.com/)，选 **GitHub** 登录。需要授权时只选 csjgl1/our-little-island。若要求付费、升级或绑定银行卡，先停止。
-2. 点 **New + → Blueprint**，选择 **our-little-island → Connect**。分支 **Branch** 必须选 **feature/island-coop**。Blueprint Path 使用 **render.yaml**，名称可填 island-trial。若默认 main 找不到配置，切换分支。若看不到分支选择，用下方备用方法。
-3. 在 ISLAND_KEY_A 和 ISLAND_KEY_B 两栏各填一串新的不同随机口令，建议用密码管理器生成至少 24 位英文字母和数字。保存好两串口令，另一半只需要 B。
-4. 核对只有一个 **Free** Web Service、无付费磁盘、预计费用为 **$0**，再点 **Deploy Blueprint** 或 **Apply**。点开新服务等待 **Live**。若出现费用请停止。
-5. 点服务名称下的 **https://…onrender.com**，这是两人共用的游戏网址。休眠后首次打开可能需要等待。用 Safari 直接打开网址，避免在其他应用内嵌窗口打开。网址末尾加 /health 应看到 {"ok":true}。
-6. 两人分别输入 A、B 口令。第一人「创建小岛 → 出发上岛」，发送左上角的六位房间码。第二人「加入小岛」，填房间码，「出发上岛」。两端应显示 2/2。横屏走动、仓库存取并核对同步。若服务是 Live 但仍白屏，只分享不带口令和参数的服务域名。
+## 两人开始
 
-### 看不到 Blueprint 分支时
+- 第一人用 Safari 打开新网址，输入 A 口令，点「创建小岛 → 出发上岛」，把左上六位房间码告诉搭档。
+- 第二人在另一部手机打开同一网址，输入 B 口令，点「加入小岛」，输入六位房间码，个人密钥留空，点「出发上岛」。确认都看到 2/2。
+- 横屏点上方进度条，按「带路」开始教程。也可直接点岛右侧「月潮洞」。两人各自进入前庭，分别点日印和月印，等 1.5 秒。进分岔时走同一条路线。遇到卡点，点顶栏看说明和搭档所在位置。
+- 看 [实机截图](docs/MOON_TIDE.md)。如需回到 v0.1，直接打开 [原来的网址](https://our-little-island.onrender.com/)，在原浏览器继续回岛。两个服的进度互相独立。
 
-选 **New + → Web Service → Public Git Repository**，输入 https://github.com/csjgl1/our-little-island ，选择 **feature/island-coop** 分支、**Docker**、**Free**。Environment Variables 添加上面两把口令和 ISLAND_EPHEMERAL（值为 1），Health Check Path 填 /health。确认费用为零再点 **Deploy Web Service**。只部署一次。
+## 保存与回滚
 
-## 存档边界
+免费 Render 没有持久磁盘，`ISLAND_EPHEMERAL=1` 会将加密恢复副本交给已连接的两端浏览器。只有空数据库允许恢复。保留原域名、原浏览器、原 A/B 口令及顺序，避免无痕窗口。休眠重启后由最后游玩的人先点「继续回岛」，已有存档不会被另一台设备的旧副本覆盖。结束前点房间码下载全岛备份，浏览器缓存可能被系统清除。
 
-- Render 免费实例的本地磁盘会重置。试玩仍用 SQLite，另把加密恢复副本存入两人的浏览器。仅在服务端完全空库时，点「继续回岛」可以从本机副本恢复。由最后游玩者先回岛。另一台设备可能有更旧的副本，先恢复的版本生效。已有数据库不会被浏览器覆盖。
-- 保持相同的域名、浏览器、口令及 A/B 顺序。不要用无痕模式或清除网站数据。换口令、浏览器清理或两机丢失会导致副本不可用。每次结束前点房间码 → 下载全岛备份 → 下载，保存到「文件」App。此文件是离线 SQLite 备份，恢复需管理员操作。
-- 新服务无法自动取得旧 Codespace 的数据库。如果必须接续旧岛，请保留原空间和备份，先不要在新服务建岛。未完成跨主机迁移。
-- 长期运行请使用有持久存储的单实例。仓库另附 Docker Compose 配置。临时免费服务没有持久磁盘或始终在线承诺。
+若将来管理员要迁移 v0.1，先停止写入，保存原始 SQLite 在线备份和 v0.1 提交 `78267c5`。仅在独立目录的副本上测试升级，保留两位主人和口令绑定。v0.2 增补字段，新订单和区域无法由旧版识别。回滚使用旧程序配旧备份，避免让 v0.1 直接读新版数据库。

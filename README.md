@@ -1,18 +1,20 @@
 # 我们的岛屿 · Our Little Island
 
-两个人共用一座岛、一间餐厅和一个钱袋。一个人出门钓鱼时，另一个人可以用仓库里的番茄开店。支持单人先玩，伴侣随时加入。当前为 v0.1 可玩开发版。
+两个人共用一座岛、一间餐厅和一个钱袋。一个人出门钓鱼时，另一个人可以用仓库里的番茄开店。支持单人先玩，伴侣随时加入。v0.2「月潮秘境」加入一座有四个场景的双人洞窟。点上方航海手记可查看十项共享任务，点东边月潮洞可直接开始冒险。
 
 **[两部 iPhone 试玩入口与逐步说明](PLAYTEST.md)**
 
-![游戏标题画面](docs/title.png)
-![双人同岛](docs/island.png)
+[双人实机截图](docs/MOON_TIDE.md)
+
+![标题](docs/moon-landing.webp)
+![双瀑前庭](docs/moon-falls02.webp)
 
 ## 启动
 
 需要 Node.js 24、npm 和可持久写入的磁盘。项目直接运行 Node 支持的 TypeScript，使用内置 SQLite。克隆后在仓库根目录执行以下命令。
 
 ```sh
-git switch feature/island-coop
+git switch feature/moon-tide-v02
 npm ci
 npm run build
 npm start
@@ -33,7 +35,7 @@ npm start
 | 蓝顶小屋 | 选择商品再点空位购买，或点已摆放的家具再点空位搬动。可换地板、扩建。 |
 | 右侧爱心 | 换装、靠近后做双人动作，合影可下载 PNG。 |
 
-![触控端烹饪](docs/cooking.png)
+![隔岸传火](docs/moon-relay02.webp)
 
 ## 测试
 
@@ -41,9 +43,11 @@ npm start
 npm run build
 npm test
 CHROMIUM=/usr/bin/chromium npm run test:browser
+CHROMIUM=/usr/bin/chromium npm run test:cave
+CHROMIUM=/usr/bin/chromium node tests/mobile.mjs
 ```
 
-浏览器测试需要已安装 Chromium，其他系统把 CHROMIUM 设置为可执行文件路径。两套测试分别启动临时端口和独立数据库，浏览器截图写入 work/。联机测试会终止自己启动的服务子进程再重启，以验证提交到 SQLite 的状态。结果和未测范围见 [开发状态](DEVELOPMENT_STATUS.md)。
+浏览器测试需要已安装 Chromium，其他系统把 CHROMIUM 设置为可执行文件路径。联机与触控测试分别启动临时端口和独立数据库，浏览器截图写入 work/。联机测试会终止自己启动的服务子进程再重启，以验证提交到 SQLite 的状态。结果和未测范围见 [开发状态](DEVELOPMENT_STATUS.md)。
 
 ## 自托管部署
 
