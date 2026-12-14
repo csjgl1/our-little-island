@@ -18,14 +18,27 @@ import {
 import { use, place, person, sheet } from './art'
 import { titleScene } from './scene'
 import { mapScene } from './map'
-import { img, logo, sound, chime, stove } from './details'
+import { img, logo, sound, resumeSound, chime, stove } from './details'
 const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T
 const scene = $<HTMLCanvasElement>('scene'),
   ctx = scene.getContext('2d', { alpha: false })!
 const main = document.querySelector('main')!,
   heading = document.querySelector('h2')!
-const socket = io({ autoConnect: false })
+const socket = io({
+  autoConnect: false,
+  timeout: 8000,
+  reconnectionDelayMax: 4000,
+})
+let guarded = false
+// Safari can deny storage even if the page itself loads.
+function read(key: string) {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
 let s: Island | undefined,
   i = 0,
   online: boolean[] = [],
@@ -40,7 +53,7 @@ let origin = { ox: 0, oy: 0 },
   selected = -1,
   from = -1
 let session = {
-  code: localStorage.getItem('island') || '',
+  code: read('island') || '',
   token: '',
   name: '',
   create: false,
@@ -104,7 +117,10 @@ $('screen').onclick = async () => {
 $('sound').innerHTML = img('mute')
 $('sound').onclick = () => {
   muted = !muted
-  sound(!muted)
+  if (!sound(!muted)) {
+    muted = true
+    info('声音暂不可用，请检查静音开关后再点音乐')
+  }
   $('sound').innerHTML = img(muted ? 'mute' : 'music')
 }
 for (const [key, pic] of [
@@ -123,7 +139,7 @@ function welcome() {
   close()
   $('hud').hidden = true
   $('welcome').hidden = false
-  session.code = localStorage.getItem('island') || ''
+  session.code = read('island') || ''
   $('choices').innerHTML =
     (session.code ? button('resume', img('bag') + '继续回岛', 'primary') : '') +
     button('create', img('seed') + '创建小岛', session.code ? '' : 'primary') +
@@ -135,7 +151,7 @@ function enter(create: boolean, code = '', name = '', token = '') {
     create,
     code,
     name,
-    token: token || localStorage.getItem('key:' + code) || '',
+    token: token || read('key:' + code) || '',
   }
   close()
   info('正在靠岸…')
@@ -143,7 +159,15 @@ function enter(create: boolean, code = '', name = '', token = '') {
   else socket.connect()
 }
 socket.on('connect', () => socket.emit('enter', session))
-socket.on('connect_error', () => info('连接失败，正在重试…'))
+socket.on('connect_error', async () => {
+  info('连接失败，正在重试…')
+  try {
+    if ((await fetch('/session', { cache: 'no-store' })).status === 401)
+      location.reload()
+  } catch {
+    /* Socket.IO retries after connectivity returns. */
+  }
+})
 socket.on('disconnect', (reason) => {
   if (reason !== 'io client disconnect' && s) info('海风有点大，正在重连…')
 })
@@ -155,8 +179,13 @@ socket.on('rejected', (msg) => {
 socket.on('joined', (a) => {
   i = a.i
   session = { ...a, name: session.name, create: false }
-  localStorage.setItem('key:' + a.code, a.token)
-  localStorage.setItem('island', a.code)
+  guarded = !!a.guarded
+  try {
+    localStorage.setItem('key:' + a.code, a.token)
+    localStorage.setItem('island', a.code)
+  } catch {
+    setTimeout(() => info('无法保存到浏览器，请记下房间码和回岛密钥'), 2500)
+  }
   $('welcome').hidden = true
   $('hud').hidden = false
   close()
@@ -251,7 +280,10 @@ function panel(id: string) {
         s.code +
         '</div><div id="names" class="soft"></div><p>个人回岛密钥仅供自己换设备使用，请私下保存。</p><input id="secret" type="password" readonly>' +
         button('secret', '显示 / 隐藏密钥', 'wide') +
-        button('exit', '保存并回到标题', 'wide'),
+        button('exit', '保存并回到标题', 'wide') +
+        (guarded
+          ? '<a class="wide" href="/backup" download>下载全岛备份</a><form method="post" action="/logout"><button class="wide">退出本机登录</button></form>'
+          : ''),
     )
     $('names').textContent = s.people
       .map(
@@ -496,7 +528,7 @@ document.addEventListener('click', (e) => {
       join ? '加入小岛' : '创建小岛',
       '<input id="name" maxlength="8" placeholder="你的昵称（选填）">' +
         (join
-          ? '<input id="code" maxlength="6" autocapitalize="characters" placeholder="6 位房间码"><input id="token" placeholder="换设备回岛时填写个人密钥">'
+          ? '<input id="code" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="6" autocapitalize="characters" placeholder="6 位房间码"><input id="token" type="password" autocomplete="off" placeholder="换设备回岛时填写个人密钥">'
           : '<p>创建后，点左上角的房间码邀请另一半。</p>') +
         button('enter', '出发上岛', 'wide primary'),
     )
@@ -641,15 +673,51 @@ function drag(e: PointerEvent) {
     'translate(' + dx * r.width * 0.28 + 'px,' + dy * r.height * 0.28 + 'px)'
 }
 joystick.onpointerdown = (e) => {
+  if (stick !== -1) return
   stick = e.pointerId
   joystick.setPointerCapture(stick)
   drag(e)
   send(dx, dy)
 }
 joystick.onpointermove = drag
-joystick.onlostpointercapture = stop
+function release(e: PointerEvent) {
+  if (e.pointerId === stick) stop()
+}
+joystick.onlostpointercapture = release
+joystick.onpointercancel = release
+joystick.onpointerup = release
+function pause() {
+  stop()
+  if (s) socket.disconnect()
+}
+function wake() {
+  if (document.hidden) return
+  resize()
+  if (s && !socket.connected) socket.connect()
+}
+window.addEventListener('pagehide', pause)
+window.addEventListener('pageshow', wake)
+window.addEventListener('online', wake)
+document.addEventListener('visibilitychange', () =>
+  document.hidden ? pause() : wake(),
+)
+document.addEventListener('pointerdown', resumeSound)
+window.addEventListener('orientationchange', () => {
+  stop()
+  setTimeout(resize, 240)
+})
+window.visualViewport?.addEventListener('resize', () => {
+  document.documentElement.style.setProperty(
+    '--visible',
+    window.visualViewport!.height + 'px',
+  )
+  document.documentElement.style.setProperty(
+    '--offset',
+    window.visualViewport!.offsetTop + 'px',
+  )
+})
 scene.onpointerdown = (e) => {
-  if (!s || view || !socket.connected) return
+  if (!s || view || !socket.connected || stick !== -1) return
   const pt = {
     x: (e.clientX / innerWidth) * scene.width - origin.ox,
     y: (e.clientY / innerHeight) * scene.height - origin.oy,

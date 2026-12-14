@@ -1,0 +1,17 @@
+{
+  "name": "我们的岛屿 v0.1 · 双人试玩",
+  "image": "node:24-bookworm",
+  "remoteUser": "node",
+  "updateRemoteUserUID": true,
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": {
+      "label": "我们的岛屿",
+      "onAutoForward": "notify",
+      "protocol": "http"
+    }
+  },
+  "postCreateCommand": "npm ci --no-audit --no-fund && npm run build",
+  "postStartCommand": "bash .devcontainer/start.sh",
+  "waitFor": "postCreateCommand"
+}

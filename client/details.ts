@@ -153,10 +153,22 @@ function tone(
   o.stop(start + duration)
 }
 export function sound(on: boolean) {
-  ctx ??= new AudioContext()
-  void ctx.resume()
-  active = on
-  if (on) chime('!')
+  try {
+    ctx ??= new AudioContext()
+    active = on
+    if (on) {
+      resumeSound()
+      chime('!')
+    } else void ctx.suspend().catch(() => {})
+    return true
+  } catch {
+    active = false
+    return false
+  }
+}
+export function resumeSound() {
+  if (active && ctx && ctx.state !== 'running')
+    void ctx.resume().catch(() => {})
 }
 export function chime(msg = '') {
   if (msg.includes('灰') || msg.includes('袜')) {

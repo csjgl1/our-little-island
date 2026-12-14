@@ -1,0 +1,16 @@
+services:
+  island:
+    build: .
+    restart: unless-stopped
+    init: true
+    environment:
+      ISLAND_KEY_A: ${ISLAND_KEY_A:?Set first private passphrase}
+      ISLAND_KEY_B: ${ISLAND_KEY_B:?Set second private passphrase}
+      PORT: 3000
+      DATA_DIR: /data
+    ports:
+      - "127.0.0.1:${ISLAND_PORT:-3000}:3000"
+    volumes:
+      - island-data:/data
+volumes:
+  island-data:

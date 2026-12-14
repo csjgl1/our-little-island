@@ -3,6 +3,8 @@ import { randomBytes, randomInt, createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import express from 'express'
+import { protect, seat, guarded } from './access.ts'
+import { snapshots } from './backups.ts'
 import { Server, type Socket } from 'socket.io'
 import { newIsland, player, action, tick } from './game.ts'
 import {
@@ -15,16 +17,64 @@ import {
   reachable,
 } from '../shared/world.ts'
 const app = express()
-app.use(express.static('dist'))
-app.get('/health', (_req, res) => res.json({ ok: true }))
 const http = createServer(app)
-const io = new Server(http, { maxHttpBufferSize: 4096, serveClient: false })
+const io = new Server(http, {
+  maxHttpBufferSize: 4096,
+  serveClient: false,
+  pingInterval: 12000,
+  pingTimeout: 12000,
+  allowRequest: (req, done) => {
+    const origin = req.headers.origin
+    const sameSite =
+      req.headers['sec-fetch-site'] !== 'cross-site' &&
+      (!origin ||
+        !guarded ||
+        req.headers['sec-fetch-site'] === 'same-origin' ||
+        origin === 'https://' + req.headers.host ||
+        origin === 'http://' + req.headers.host)
+    done(null, sameSite && (!guarded || seat(req) >= 0))
+  },
+})
+process.umask(0o077)
 const dir = process.env.DATA_DIR || 'data'
 mkdirSync(dir, { recursive: true })
 const db = new DatabaseSync(dir + '/island.sqlite')
 db.exec(
   'PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS islands (code TEXT PRIMARY KEY, data TEXT NOT NULL)',
 )
+const backups = snapshots(db, dir)
+app.get('/health', (_req, res) => {
+  try {
+    db.prepare('SELECT code FROM islands LIMIT 1').get()
+    if (!backups.healthy()) throw Error()
+    res.json({ ok: true })
+  } catch {
+    res.status(503).json({ ok: false })
+  }
+})
+protect(app)
+app.get('/session', (_req, res) => res.sendStatus(204))
+app.use(express.static('dist'))
+if (guarded) {
+  let lastExport = -Infinity
+  app.get('/backup', async (req, res) => {
+    if (req.headers['sec-fetch-site'] === 'cross-site') {
+      res.sendStatus(403)
+      return
+    }
+    if (Date.now() - lastExport < 30000) {
+      res.status(429).send('请等 30 秒后再下载')
+      return
+    }
+    lastExport = Date.now()
+    for (const r of rooms.values()) save(r)
+    const file = await backups.now()
+    res.download(
+      file,
+      'island-' + new Date().toISOString().slice(0, 10) + '.sqlite',
+    )
+  })
+}
 const read = db.prepare('SELECT data FROM islands WHERE code=?')
 const write = db.prepare('INSERT OR REPLACE INTO islands VALUES (?,?)')
 type Control = {
@@ -35,10 +85,15 @@ type Control = {
   target: string
   expiry: number
 }
-type Room = { s: Island; keys: string[]; controls: (Control | null)[] }
+type Room = {
+  s: Island
+  keys: string[]
+  owners?: number[]
+  controls: (Control | null)[]
+}
 const rooms = new Map<string, Room>()
-function save({ s, keys }: Room) {
-  write.run(s.code, JSON.stringify({ s, keys }))
+function save({ s, keys, owners }: Room) {
+  write.run(s.code, JSON.stringify({ s, keys, owners }))
 }
 function sync(r: Room) {
   io.to(r.s.code).emit('world', r.s, r.controls.map(Boolean))
@@ -56,6 +111,11 @@ function createCode() {
 }
 const hash = (t: string) => createHash('sha256').update(t).digest('hex')
 io.on('connection', (socket) => {
+  const owner = seat(socket.request)
+  if (guarded && owner < 0) {
+    socket.disconnect(true)
+    return
+  }
   let r: Room | undefined,
     i = -1,
     c: Control
@@ -79,6 +139,14 @@ io.on('connection', (socket) => {
       typeof a.code !== 'string'
     )
       return
+    if (
+      guarded &&
+      a.create === true &&
+      db.prepare('SELECT 1 FROM islands LIMIT 1').get()
+    ) {
+      socket.emit('rejected', '已有小岛，请选择继续回岛或输入房间码')
+      return
+    }
     const code = a.create === true ? createCode() : a.code.toUpperCase()
     const fail = (msg: string) => socket.emit('rejected', msg)
     if (!/^[A-Z2-9]{6}$/.test(code)) return fail('请输入 6 位房间码')
@@ -93,6 +161,19 @@ io.on('connection', (socket) => {
     }
     let token = typeof a.token === 'string' ? a.token : ''
     i = room.keys.indexOf(hash(token))
+    // Private deployments bind a seat on first successful entry. Old saves still require their original token.
+    if (guarded) {
+      room.owners ??= room.keys.map(() => -1)
+      const bound = room.owners.indexOf(owner)
+      if (bound >= 0) {
+        if (i !== bound) {
+          token = randomBytes(18).toString('hex')
+          room.keys[bound] = hash(token)
+        }
+        i = bound
+      } else if (i >= 0 && room.owners[i] !== -1)
+        return fail('请使用自己的个人口令和密钥')
+    }
     if (i < 0) {
       if (token) return fail('个人密钥不匹配，请核对房间码和密钥')
       if (room.keys.length >= 2)
@@ -103,6 +184,7 @@ io.on('connection', (socket) => {
         player(a.name.trim().slice(0, 8) || ['小桃', '小海'][i], i),
       )
     }
+    if (guarded) room.owners![i] = owner
     r = room
     rooms.set(code, r)
     const old = r.controls[i]
@@ -114,7 +196,7 @@ io.on('connection', (socket) => {
     }
     socket.join(code)
     save(r)
-    socket.emit('joined', { code, token, i })
+    socket.emit('joined', { code, token, i, guarded })
     sync(r)
   })
   socket.on('move', (x, y) => {
@@ -200,11 +282,14 @@ setInterval(() => {
   }
 }, 25)
 for (const sig of ['SIGTERM', 'SIGINT'])
-  process.on(sig, () => {
+  process.once(sig, async () => {
+    await backups.stop()
     for (const r of rooms.values()) save(r)
     db.close()
     process.exit()
   })
-http.listen(Number(process.env.PORT || 3000), '0.0.0.0', () =>
-  console.log('Island ready', http.address()),
+http.listen(
+  Number(process.env.PORT || 3000),
+  guarded ? '0.0.0.0' : '127.0.0.1',
+  () => console.log('Island ready', http.address()),
 )

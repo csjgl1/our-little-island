@@ -518,3 +518,75 @@ body[data-view]:not([data-view='']) #notice {
     display: none;
   }
 }
+/* Keep Safari's keyboard and home indicator clear of interactive controls. */
+:root {
+  -webkit-text-size-adjust: 100%;
+  -webkit-user-select: none;
+  touch-action: auto;
+}
+body {
+  overscroll-behavior: none;
+}
+#scene,
+#hud,
+#welcome {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+input {
+  font-size: max(16px, 1rem);
+  -webkit-user-select: text;
+}
+#overlay {
+  height: var(--visible, 100dvh);
+  top: var(--offset, 0);
+  bottom: auto;
+}
+[role='dialog'] {
+  max-height: calc(var(--visible, 100dvh) - 18px);
+}
+main {
+  min-height: 0;
+  -webkit-overflow-scrolling: touch;
+}
+@media (pointer: coarse) {
+  #tools button,
+  #tray button,
+  #close {
+    width: 44px;
+    height: 44px;
+  }
+  #stats button {
+    min-height: 40px;
+  }
+  #tray {
+    bottom: max(23vh, calc(58px + env(safe-area-inset-bottom)));
+  }
+  #joystick {
+    left: max(6vw, calc(10px + env(safe-area-inset-left)));
+  }
+  #use {
+    right: max(5vw, calc(8px + env(safe-area-inset-right)));
+  }
+  #notice {
+    max-width: 92vw;
+    white-space: normal;
+  }
+  body[data-view]:not([data-view='']) #notice {
+    bottom: max(4px, env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 340px) {
+  #choices {
+    top: 46%;
+    gap: 5px;
+  }
+  #choices button {
+    height: 38px;
+  }
+  #tools button,
+  #tray button {
+    height: 38px;
+    width: 38px;
+  }
+}
