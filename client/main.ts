@@ -16,9 +16,18 @@ import {
   dist,
 } from '../shared/world'
 import { use, place, person, sheet } from './art'
-import { titleScene } from './scene'
-import { mapScene } from './map'
-import { img, logo, sound, resumeSound, chime, stove } from './details'
+import { paint } from './paint'
+import {
+  visible,
+  regions,
+  chapter,
+  task,
+  questNames,
+  questText,
+  nearSite,
+  gate,
+} from '../shared/tide'
+import { img, sound, resumeSound, chime, ring, stove } from './details'
 const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T
 const scene = $<HTMLCanvasElement>('scene'),
@@ -46,7 +55,7 @@ let s: Island | undefined,
   view = '',
   noticeTimer = 0,
   muted = true
-let origin = { ox: 0, oy: 0 },
+let melody = '',
   players: Point[] = [],
   moving: boolean[] = [],
   last = 0,
@@ -131,6 +140,7 @@ for (const [key, pic] of [
   $(key).innerHTML = img(pic)
   $(key).onclick = () => panel(key)
 }
+$('task').onclick = () => panel('guide')
 $('info').onclick = () => panel('guide')
 $('room').onclick = () => panel('room')
 function welcome() {
@@ -206,8 +216,16 @@ socket.on('joined', (a) => {
 })
 let sig = '',
   lastBite = 0
-socket.on('world', (world: Island, active: boolean[]) => {
+socket.on('world', (world: Island, active: boolean[], notes = '') => {
+  melody = notes
   const first = !s
+  if (s)
+    world.people.forEach((p, j) => {
+      if (players[j] && p.zone !== s!.people[j]?.zone) {
+        players[j] = { x: p.x, y: p.y }
+        if (j === i) close()
+      }
+    })
   s = world
   online = active
   stamp = performance.now()
@@ -217,6 +235,7 @@ socket.on('world', (world: Island, active: boolean[]) => {
     players = s.people.map((p) => ({ x: p.x, y: p.y }))
     sig = ''
   }
+  if (players.length > s.people.length) players.length = s.people.length
   if (players.length < s.people.length) players.push({ ...s.people[1] })
   const p = s.people[i],
     next = JSON.stringify([
@@ -228,6 +247,10 @@ socket.on('world', (world: Island, active: boolean[]) => {
       s.coins,
       s.store,
       s.level,
+      s.tide.done,
+      s.tide.net,
+      s.tide.sand,
+      s.tide.rare,
       s.decor,
       s.floor,
       s.size,
@@ -235,6 +258,7 @@ socket.on('world', (world: Island, active: boolean[]) => {
       s.review,
       online,
     ])
+  if (view === 'guide' && next !== sig) panel('guide')
   if (next !== sig) {
     sig = next
     if (
@@ -245,9 +269,12 @@ socket.on('world', (world: Island, active: boolean[]) => {
       panel(view)
   }
 })
+socket.on('bell', (n: number) => {
+  if (s?.people[i].zone === 3) ring(n)
+})
 socket.on('notice', (msg) => {
   info(msg)
-  chime(msg)
+  if (!msg.includes('回声')) chime(msg)
 })
 socket.on('arrived', (id) => {
   if (!view) interact(id)
@@ -262,9 +289,17 @@ function act(
   if (!socket.connected) return info('还在重连，请稍候')
   socket.emit('act', { kind, n, m, value, id })
 }
+function closest(state: Island) {
+  const p = state.people[i]
+  return p.zone
+    ? visible(state, p.zone)
+        .filter((v) => nearSite(p, v.id))
+        .sort((a, b) => dist(a, p) - dist(b, p))[0]
+    : nearest(p)
+}
 function interact(id?: string) {
   if (!s || view) return
-  id ??= nearest(s.people[i])?.id
+  id ??= closest(s)?.id
   if (!id) return panel('guide')
   if (['home', 'store', 'shop', 'kitchen'].includes(id)) panel(id)
   else act('use', undefined, undefined, undefined, id)
@@ -308,23 +343,71 @@ function panel(id: string) {
       .join('　')
     $<HTMLInputElement>('secret').value = session.token
   }
-  if (id === 'guide')
+  if (id === 'guide') {
+    const complete = chapter(s),
+      next = complete.indexOf(false)
+    const plot = s.beds.findIndex((v) => v > 0 && v <= s!.time)
+    const goals = [
+      'plot' + Math.max(0, plot),
+      'fish',
+      'store',
+      'kitchen',
+      'gate',
+      'sun',
+      'west',
+      'east',
+      'north',
+      'home',
+    ]
+    const where = [0, 0, 0, 0, 0, 1, 1, 1, 1, 0]
+    const partner = s.people[1 - i]
     show(
       id,
-      '岛民手册',
-      '<p class="soft">' +
-        img('dish' + d) +
-        ' 今日订单 · ' +
-        r.name +
-        '　' +
-        money +
-        '</p><p>点地图自动走近并互动，也可以用摇杆、WASD 或方向键移动，按 E 或空格互动。Esc 关闭。</p><p>左下菜地连续点按播种和浇水，22 秒后收番茄。南边栈桥等浮标下沉再收竿。点果树捡木材。</p><p>红顶餐厅接单，指针进入绿色时操作三次。背包可制酱，公共仓库的食材也能做菜。右边企鹅收购杂物。</p><p>蓝顶小屋摆家具。点爱心换装、合影，点房间码查看密钥。全员离线时小岛暂停。</p>',
+      '航海手记　' + complete.filter(Boolean).length + ' / 10',
+      '<div class="soft">你在' +
+        regions[p.zone] +
+        ' · 搭档' +
+        (online[1 - i] ? '在' + regions[partner.zone] : '休息中') +
+        '<p>点场景会自动走近并互动。也可拖摇杆走，点右下按钮互动。电脑用 WASD 和 E。点房间码邀请搭档。</p></div>' +
+        '<p>以下旅程两人共享进度。想先冒险？直奔岛右边的月潮洞。</p>' +
+        questNames
+          .map(
+            (q, j) =>
+              '<section class="quest ' +
+              (j === next ? 'next' : '') +
+              '"><strong>' +
+              (complete[j] ? '✓ ' : j + 1 + ' · ') +
+              q +
+              '</strong><p>' +
+              questText[j] +
+              '</p>' +
+              (p.zone === where[j]
+                ? button(
+                    'go:' + goals[j],
+                    j === 0 && plot < 0 ? '去菜地' : '带路',
+                  )
+                : '') +
+              '</section>',
+          )
+          .join('') +
+        '<p>菌林右下有捕网。背包升级后可捉月羽蝶。星虾在绿色光圈时能捕，蜜菇长在菌林和树心。看见双瀑边一闪一闪的星光了吗？</p>' +
+        '<p>果树捡木材，企鹅收杂物，背包制酱。爱心里能换装、合影。两人都离线时暂停。</p>',
     )
+  }
   if (id === 'bag')
     show(
       id,
       '我的背包　' + s.coins + ' 金币',
-      '<div class="grid">' +
+      '<div class="soft">共用 · 星砂 × ' +
+        s.tide.sand +
+        '　' +
+        ['尚未找到捕网', '萤丝捕网', '月光捕网'][s.tide.net] +
+        (s.tide.rare ? '　月羽蝶 ✓' : '') +
+        '</div>' +
+        (s.tide.net === 1
+          ? button('net', '升级捕网 · 2 星砂', 'wide', s.tide.sand < 2)
+          : '') +
+        '<div class="grid">' +
         items
           .map(
             (k) =>
@@ -417,6 +500,14 @@ function panel(id: string) {
             ) +
             button('cancel', '先收锅', 'wide')
           : button('start', '开始烹饪', 'wide primary') +
+            (d !== 3
+              ? button(
+                  'special',
+                  '洞窟特餐 · 星虾 ＋ 蜜菇',
+                  'wide',
+                  !(s.store.shrimp + b.shrimp && s.store.morel + b.morel),
+                )
+              : '') +
             '<p>' +
             s.review +
             '</p>' +
@@ -442,7 +533,10 @@ function panel(id: string) {
     show(
       id,
       '海边小屋　Lv.' + s.size,
-      resources +
+      (s.tide.claimed && !s.tide.lantern
+        ? button('lantern', '建造星树庭灯 · 3 星砂', 'wide primary')
+        : '') +
+        resources +
         '<div class="grid floor" style="background:' +
         ['#d99858', '#ac7260', '#68ada1'][s.floor] +
         '">' +
@@ -560,6 +654,10 @@ document.addEventListener('click', (e) => {
   if (!s) return
   const p = s.people[i]
   switch (key) {
+    case 'go':
+      close()
+      socket.emit('go', 0, 0, str)
+      break
     case 'exit':
       socket.disconnect()
       welcome()
@@ -732,52 +830,66 @@ window.visualViewport?.addEventListener('resize', () => {
 scene.onpointerdown = (e) => {
   if (!s || view || !socket.connected || stick !== -1) return
   const pt = {
-    x: (e.clientX / innerWidth) * scene.width - origin.ox,
-    y: (e.clientY / innerHeight) * scene.height - origin.oy,
+    x: (e.clientX / innerWidth) * 480,
+    y: (e.clientY / innerHeight) * 300,
   }
-  const target = spots
+  const z = s.people[i].zone
+  const sites = z ? visible(s, z) : spots
+  const hit = sites
     .map((a) => {
-      const tall = ['home', 'kitchen'].includes(a.id),
-        tree = a.id.startsWith('tree')
-      const distance = dist(
-        {
-          x: a.x,
-          y:
-            a.y -
-            (tall
-              ? 32
-              : tree
-                ? 23
-                : a.id === 'fish' || a.id.startsWith('plot')
-                  ? 0
-                  : 10),
-        },
-        pt,
-      )
+      const { id, x, y } = a
+      const tall = ['kitchen', 'home'].includes(id),
+        tree = id.startsWith('tree'),
+        crop = id.startsWith('plot')
+      const top = tall
+        ? 72
+        : tree
+          ? 30
+          : crop
+            ? 17
+            : id === 'store'
+              ? 43
+              : id === gate.id
+                ? 45
+                : id === 'heartwood'
+                  ? 54
+                  : z
+                    ? 36
+                    : 28
+      const bottom = tall
+        ? 15
+        : id === 'sun' || id === 'luna' || id === 'pass' || id === 'receive'
+          ? 31
+          : 16
+      const width = tall
+        ? 44
+        : id === gate.id
+          ? 26
+          : crop
+            ? 11.5
+            : tree
+              ? 14
+              : z
+                ? 22
+                : 18
       return {
-        id: a.id,
-        distance,
-        hit: tall
-          ? Math.abs(a.x - pt.x) < 38 && pt.y > a.y - 66 && pt.y < a.y + 6
-          : distance <
-            (tree
-              ? 20
-              : a.id === 'fish'
-                ? 26
-                : a.id.startsWith('plot')
-                  ? 13
-                  : 15),
+        id,
+        inside:
+          Math.abs(pt.x - x) < width &&
+          pt.y >= y - top &&
+          pt.y <= y + (crop ? 4 : bottom),
+        dist: dist(pt, {
+          x,
+          y: y - (tall ? 33 : crop ? 8 : id === gate.id ? 17 : 10),
+        }),
       }
     })
-    .filter((a) => a.hit)
-    .sort((a, b) => a.distance - b.distance)[0]
-  socket.emit('go', pt.x, pt.y, target?.id)
+    .filter((a) => a.inside)
+    .sort((a, b) => a.dist - b.dist)
+  socket.emit('go', pt.x, pt.y, hit[0]?.id)
 }
 function resize() {
-  const scale = s
-    ? Math.min(495 / innerWidth, 310 / innerHeight)
-    : 270 / innerHeight
-  const ratio = s ? Math.max(scale, 190 / innerHeight) : scale
+  const ratio = Math.min(devicePixelRatio || 1, 2, 2200 / innerWidth)
   scene.width = Math.round(innerWidth * ratio)
   scene.height = Math.round(innerHeight * ratio)
   use(ctx)
@@ -790,7 +902,7 @@ function frame(now: number) {
     return
   }
   last = now
-  if (!s) titleScene(scene.width, now)
+  if (!s) paint(ctx, now)
   else {
     const p = s.people[i],
       t = s.time + Math.min(100, now - stamp)
@@ -806,15 +918,15 @@ function frame(now: number) {
       a.x += (b.x - a.x) * k
       a.y += (b.y - a.y) * k
     })
-    origin = mapScene(
-      s,
-      i,
-      online,
-      t,
-      players,
-      moving,
-      scene.width,
-      scene.height,
+    paint(ctx, t, s, i, online, players, moving)
+    update(
+      $('task'),
+      '<small>' +
+        regions[p.zone] +
+        '　·　' +
+        chapter(s).filter(Boolean).length +
+        '/10</small>' +
+        task(s, p, online, melody),
     )
     update(
       $('info'),
@@ -833,7 +945,7 @@ function frame(now: number) {
         ? '房间 ' + s.code + ' · ' + online.filter(Boolean).length + '/2'
         : '正在重连…',
     )
-    const near = nearest(p)
+    const near = closest(s)
     if (p.bite && p.bite < t && lastBite !== p.bite) {
       lastBite = p.bite
       chime('鱼')
@@ -863,6 +975,11 @@ function frame(now: number) {
     }
     if (near?.id === 'fish')
       label = p.bite ? (t >= p.bite ? '收竿！' : '等咬钩') : '抛竿'
+    if (near?.id === 'gold' || near?.id === 'shrimp')
+      label =
+        s.tide.net && s.time % 4000 <= (s.tide.net === 2 ? 2600 : 1500)
+          ? '捕捉！'
+          : '星虾'
     update($('use'), label)
     if (view === 'kitchen') {
       $('timer').textContent =
@@ -875,6 +992,6 @@ function frame(now: number) {
   }
   requestAnimationFrame(frame)
 }
-logo($<HTMLCanvasElement>('logo'))
+
 welcome()
 requestAnimationFrame(frame)

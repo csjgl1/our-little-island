@@ -1,3 +1,4 @@
+import { itemIcon, panIngredients } from './paint'
 import {
   sheet,
   g,
@@ -78,7 +79,24 @@ export function logo(canvas: HTMLCanvasElement) {
   heart(222, 72)
 }
 const images: Record<string, string> = {}
+const lineIcons: Record<string, string> = {
+  screen: 'M8 3H3V8 M16 3H21V8 M21 16V21H16 M3 16V21H8',
+  bag: 'M9 6V4Q12 0 15 4V6 M5 20Q3 19 4 11Q4 5 12 5Q20 5 20 11Q21 19 19 20Z M8 20V14H16V20 M9 10H15',
+  mute: 'M3 10H6L12 5V19L6 14H3Z M16 10L21 15 M16 15L21 10',
+  music:
+    'M9 17V6L20 3V15 M9 17A3 2.5 0 1 1 8.99 16.9 M20 15A3 2.5 0 1 1 19.99 14.9',
+  heart: 'M12 21C-9 7 8 -1 12 8C16 -1 33 7 12 21Z',
+  book: 'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20 M6 9L9 10 M6 13L9 14',
+}
 export function img(name: string) {
+  if (lineIcons[name])
+    return (
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="' +
+      lineIcons[name] +
+      '"/></svg>'
+    )
+  if (['shrimp', 'morel', 'dish3'].includes(name))
+    images[name] ||= itemIcon(name === 'morel' ? 9 : 8)
   if (!images[name])
     images[name] = sheet(24, 24, () => {
       if (name.startsWith('decor')) decor(+name.slice(5))
@@ -170,6 +188,10 @@ export function resumeSound() {
   if (active && ctx && ctx.state !== 'running')
     void ctx.resume().catch(() => {})
 }
+export function ring(note: number) {
+  tone([72, 76, 81][note], 0.085, 1.6)
+  tone([84, 88, 93][note], 0.03, 0.85, 0.015)
+}
 export function chime(msg = '') {
   if (msg.includes('灰') || msg.includes('袜')) {
     tone(56, 0.05, 0.22, 0, 'triangle')
@@ -231,11 +253,13 @@ export function stove(
     box(14, 1, 15, 3, wood)
     oval(0, 3, 19, 7, ink)
     oval(0, 0, 18, 7, '#736276')
-    icon(
-      dish === 0 ? 'tomato' : hits === 2 ? 'dish' + dish : 'fish',
-      0,
-      -3 - flip * 11,
-    )
+    if (dish === 3) panIngredients(g, flip)
+    else
+      icon(
+        dish === 0 ? 'tomato' : hits === 2 ? 'dish' + dish : 'fish',
+        0,
+        -3 - flip * 11,
+      )
     if (dish === 2) icon('sauce', -11, -4)
     for (let j = 0; j < 3; j++) {
       const y = -8 - ((t / 95 + j * 4) % 12)

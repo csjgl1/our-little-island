@@ -1,3 +1,5 @@
+import { fresh } from '../shared/tide.ts'
+import { mark, explore } from './tide.ts'
 import {
   type Island,
   type Player,
@@ -17,6 +19,8 @@ import {
 } from '../shared/world.ts'
 export const bag = (): Bag => ({
   fish: 0,
+  shrimp: 0,
+  morel: 0,
   tomato: 0,
   sauce: 0,
   wood: 0,
@@ -25,6 +29,7 @@ export const bag = (): Bag => ({
 })
 export const newIsland = (code: string): Island => ({
   code,
+  tide: fresh(),
   time: 0,
   coins: 80,
   store: { ...bag(), tomato: 2 },
@@ -43,6 +48,7 @@ export const newIsland = (code: string): Island => ({
 export function player(name: string, i: number): Player {
   return {
     name,
+    zone: 0,
     x: 219 + i * 25,
     y: 159,
     face: 0,
@@ -60,7 +66,7 @@ export function order(s: Island, success = false) {
   if (!success) s.combo = 0
   s.order = {
     guest: (s.order.guest + 1) % 4,
-    dish: (s.order.dish + 1) % (s.level > 1 ? 3 : 2),
+    dish: s.order.dish === 3 ? 0 : (s.order.dish + 1) % (s.level > 1 ? 3 : 2),
     end: s.time + 90000,
   }
 }
@@ -112,14 +118,30 @@ export function action(
   }
   if (kind === 'pose' && valid(n, poses.length)) {
     if (n < 5) {
-      if (!online[1 - i] || dist(p, other) > 46) return '请两个人靠近一些'
+      if (!online[1 - i] || p.zone !== other.zone || dist(p, other) > 46)
+        return '请两个人靠近一些'
       other.pose = poses[n]
       other.until = t + 3800
     }
     animate(poses[n], 3800)
     return poses[n] + '！'
   }
+  if (kind === 'net') {
+    if (s.tide.net !== 1 || s.tide.sand < 2) return '需要菌林捕网和 2 星砂'
+    s.tide.net = 2
+    s.tide.sand -= 2
+    return '月光捕网 · 能捕捉月羽蝶，星虾产量增加'
+  }
+  if (kind === 'lantern' && at('home')) {
+    if (!s.tide.claimed || s.tide.lantern || s.tide.sand < 3)
+      return '需要唤醒星树和 3 星砂'
+    mark(s, 9)
+    s.tide.lantern = true
+    s.tide.sand -= 3
+    return '点亮了一盏来自树心的灯'
+  }
   if (kind === 'use' && typeof id === 'string') {
+    if (p.zone || id === 'gate') return explore(s, i, online, id)
     if (!at(id)) return far
     if (id.startsWith('plot')) {
       const j = Number(id.slice(4)),
@@ -135,6 +157,7 @@ export function action(
         return '水分充足，22 秒后成熟'
       }
       if (b > t) return '再晒 ' + Math.ceil((b - t) / 1000) + ' 秒太阳'
+      mark(s, 0)
       const giant = Math.random() < 0.14
       s.beds[j] = 0
       p.bag.tomato += giant ? 6 : 2
@@ -157,6 +180,7 @@ export function action(
       }
       if (t < p.bite) return '别急，鱼还在闻味道'
       p.bite = 0
+      mark(s, 1)
       const r = Math.random(),
         k: Item = r < 0.12 ? 'sock' : r < 0.21 ? 'pearl' : 'fish'
       p.bag[k]++
@@ -184,6 +208,7 @@ export function action(
     if (!at('store')) return far
     const [src, dst] = kind === 'take' ? [s.store, p.bag] : [p.bag, s.store]
     if (!src[item]) return '已经拿完啦'
+    if (kind === 'give') mark(s, 2)
     src[item]--
     dst[item]++
     return (kind === 'take' ? '取出' : '存入') + goods[item]
@@ -198,7 +223,7 @@ export function action(
     p.cook = null
     return '食材留着下次用'
   }
-  if (['upgrade', 'start', 'hit'].includes(kind)) {
+  if (['upgrade', 'start', 'hit', 'special'].includes(kind)) {
     if (!at('kitchen')) return far
     if (kind === 'upgrade') {
       if (s.level >= 3) return '已经满级'
@@ -208,6 +233,17 @@ export function action(
       return s.level === 2
         ? '解锁茄汁烤鱼，火候更好掌控啦'
         : '大师灶台，火候范围加宽'
+    }
+    if (kind === 'special') {
+      if (
+        s.order.dish === 3 ||
+        s.people.some((v, j) => online[j] && v.cook?.id === s.order.end)
+      )
+        return '先完成当前料理吧'
+      if (!(s.store.shrimp + p.bag.shrimp && s.store.morel + p.bag.morel))
+        return '需要星虾和蜜菇各一份'
+      s.order = { dish: 3, end: t + 91000, guest: 0 }
+      return '胖橘预订了一份洞窟特餐'
     }
     const r = recipes[s.order.dish]
     const canCook = Object.entries(r.cost).every(
@@ -241,6 +277,7 @@ export function action(
       s.store[k] -= count - used
     }
     s.combo++
+    mark(s, 3)
     s.served++
     const stars = s.order.end - t > 30000 ? 5 : 4,
       reward = r.price + Math.min(5, s.combo - 1) * 5

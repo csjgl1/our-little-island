@@ -590,3 +590,275 @@ main {
     width: 38px;
   }
 }
+/* Moon tide */
+:root {
+  --ink: #274046;
+  --paper: #fff8e6;
+  --border: #bc9865;
+}
+#scene,
+#photo,
+button img,
+.cell img {
+  image-rendering: auto;
+}
+button,
+a,
+.primary,
+.selected,
+#close {
+  border: 1px solid #caa36c;
+  box-shadow: 0 3px 8px #10243324;
+  background: #fff7df;
+  color: #254552;
+}
+.primary,
+.selected {
+  background: linear-gradient(#ffe4a4, #f4bb62);
+  color: #513720;
+  border-color: #ffedbb;
+}
+#tools button,
+#stats button,
+#tray button,
+#task,
+#choices button:not(.primary),
+#notice,
+#use {
+  color: #fff3cd;
+  background: #102c3eee;
+  border: 1px solid #edcf91b3;
+  box-shadow:
+    0 4px 12px #071c3455,
+    inset 0 0 9px #bee6ff1c;
+}
+#tools button,
+#tray button {
+  background: #122f41dc;
+}
+#tools img,
+#tray img {
+  width: 60%;
+  height: 60%;
+}
+#stats {
+  flex-direction: column;
+  gap: 5px;
+}
+#stats button {
+  min-height: 32px;
+  font-weight: 500;
+  font-size: 0.84rem;
+}
+#task {
+  position: absolute;
+  top: max(2.4vh, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0.42em 1.55em;
+  border-radius: 1.6em;
+  font-size: clamp(12px, 2.1vh, 20px);
+  min-height: 44px;
+}
+#task small {
+  font-weight: 500;
+  color: #8eece0;
+  letter-spacing: 0.15em;
+}
+#task:active {
+  transform: translate(-50%, 2px);
+}
+#notice {
+  top: auto;
+  bottom: 4%;
+  font-size: 0.91rem;
+}
+#use {
+  min-width: 5.5em;
+  min-height: 3.2em;
+  color: #ffdf8c;
+  border: 2px solid #ffdf8c;
+}
+#hint {
+  display: none;
+}
+#joystick {
+  width: clamp(74px, 20vh, 130px);
+  border: 1px solid #ffefa7c9;
+  background: #0a263766;
+  box-shadow: inset 0 0 0 4px #15314349;
+}
+#joystick i {
+  background: #fffaddce;
+  box-shadow: 0 2px 9px #1235;
+  border: 2px solid #fff6d8;
+}
+#tray {
+  flex-direction: column;
+  top: calc(3vh + 52px);
+  bottom: auto;
+  gap: 6px;
+}
+#welcome {
+  background: linear-gradient(90deg, #041426bf, transparent 60%);
+}
+h1,
+#choices {
+  left: 24%;
+  white-space: nowrap;
+  text-align: center;
+}
+h1 {
+  top: 18%;
+  color: #fff7d9;
+  font:
+    700 min(7.3vw, 12.3vh)/1.4 'Songti SC',
+    'Noto Serif CJK SC',
+    serif;
+  letter-spacing: 0.04em;
+  text-shadow: 0 4px 15px #061f31;
+}
+h1 small,
+h1 span {
+  display: block;
+  color: #ffda93;
+  font:
+    500 0.22em/2.2 Georgia,
+    serif;
+  letter-spacing: 0.34em;
+}
+h1 span {
+  font-size: 0.28em;
+  letter-spacing: 0.28em;
+}
+h1 span:before,
+h1 span:after {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  width: 2em;
+  margin: 0 1em;
+  border-top: 1px solid;
+}
+#choices {
+  top: 56%;
+  width: clamp(176px, 22vw, 365px);
+  gap: 1.7vh;
+}
+#choices button {
+  border-width: 1px;
+  justify-content: center;
+  padding: 0;
+  height: clamp(38px, 9vh, 84px);
+  font-weight: 600;
+}
+#choices button:after,
+#choices button img {
+  display: none;
+}
+[role='dialog'] {
+  border: 1px solid #e3bc70;
+  box-shadow:
+    0 9px 32px #05162766,
+    inset 0 0 0 4px #f6e7c6;
+}
+header {
+  background: #174255;
+  color: #ffecc2;
+}
+#close {
+  color: #ffebc4;
+  background: #143447;
+}
+.soft,
+.cell {
+  background: #f5eacb;
+}
+.quest {
+  position: relative;
+  padding: 0.7em 4.5em 0.7em 0.7em;
+  border-bottom: 1px solid #d3bb92;
+}
+.quest button {
+  position: absolute;
+  right: 0.3em;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.quest p {
+  margin: 0.25em 0;
+  font-weight: 400;
+}
+.quest.next {
+  background: #dff3ea;
+  border-radius: 0.65em;
+}
+@media (max-height: 360px) {
+  #tray {
+    top: 49px;
+    gap: 3px;
+  }
+  #task {
+    font-size: 11px;
+    padding: 0.4em 0.8em;
+  }
+  #choices {
+    top: 50%;
+  }
+  #stats button {
+    font-size: 10px;
+    padding: 0.4em 0.55em;
+  }
+}
+@media (orientation: portrait) {
+  #welcome {
+    background: #071f3985;
+  }
+  h1,
+  #choices {
+    left: 50%;
+  }
+  h1 {
+    font-size: 14vw;
+    top: 16%;
+  }
+  #choices {
+    width: 58vw;
+    top: 50%;
+  }
+  #task {
+    top: 14%;
+    font-size: 11px;
+  }
+  #task small:after {
+    content: ' · 建议横屏';
+  }
+}
+header {
+  border-radius: 1.4em 1.4em 0 0;
+}
+h2 {
+  color: inherit;
+}
+button svg {
+  width: 1.35em;
+  height: 1.35em;
+}
+#social svg {
+  color: #ffaca6;
+  fill: #ff95954d;
+}
+#guide svg {
+  color: #a6f4de;
+}
+#screen svg {
+  width: 1.15em;
+  height: 1.15em;
+}
+#notice {
+  max-width: 68vw;
+  white-space: normal;
+}

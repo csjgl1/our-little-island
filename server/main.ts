@@ -1,3 +1,5 @@
+import { restore, mechanisms, ground } from './tide.ts'
+import { nearSite, visible, bells } from '../shared/tide.ts'
 import { createServer } from 'node:http'
 import { randomBytes, randomInt, createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
@@ -12,7 +14,6 @@ import {
   type Island,
   dist,
   route,
-  walkable,
   spot,
   reachable,
 } from '../shared/world.ts'
@@ -100,7 +101,17 @@ function save({ s, keys, owners }: Room) {
   if (portable) io.to(s.code).emit('recovery', s.code, seal(data))
 }
 function sync(r: Room) {
-  io.to(r.s.code).emit('world', r.s, r.controls.map(Boolean))
+  const world = { ...r.s, tide: { ...r.s.tide, score: [] } }
+  r.controls.forEach((control, i) =>
+    control?.socket.emit(
+      'world',
+      world,
+      r.controls.map(Boolean),
+      nearSite(r.s.people[i], 'reader')
+        ? r.s.tide.score.map((n) => bells[n]).join(' · ')
+        : '',
+    ),
+  )
 }
 function createCode() {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -164,6 +175,7 @@ io.on('connection', (socket) => {
         ...(row ? JSON.parse(row.data) : { s: newIsland(code), keys: [] }),
         controls: [null, null],
       } as Room
+      restore(room.s)
     }
     let token = typeof a.token === 'string' ? a.token : ''
     i = room.keys.indexOf(hash(token))
@@ -216,21 +228,47 @@ io.on('connection', (socket) => {
   })
   socket.on('go', (x, y, id) => {
     if (!r || !allow(5) || !Number.isFinite(x) || !Number.isFinite(y)) return
-    const end = spot(id)
+    const p = r.s.people[i]
+    const end = p.zone
+      ? visible(r.s, p.zone).find((v) => v.id === id)
+      : spot(id)
+    if (id && !end) return
     c.dx = c.dy = 0
     c.target = end?.id || ''
-    c.path = route(r.s.people[i], end || { x, y })
+    c.path = route(p, end || { x, y }, ground(r.s, p))
   })
   socket.on('act', (a) => {
     if (!r || !allow(3) || !a || typeof a.kind !== 'string') return
+    const zone = r.s.people[i].zone,
+      before = r.s.tide.done.length,
+      handoff = r.s.tide.passed
     const msg = action(r.s, i, r.controls.map(Boolean), a)
+    if (zone !== r.s.people[i].zone) {
+      c.dx = c.dy = 0
+      c.target = ''
+      c.path = []
+    }
     save(r)
     sync(r)
-    notice(msg)
+    if (
+      zone === 3 &&
+      a.kind === 'use' &&
+      typeof a.id === 'string' &&
+      /^note[0-2]$/.test(a.id) &&
+      nearSite(r.s.people[i], a.id)
+    )
+      io.to(r.s.code).emit('bell', Number(a.id.slice(-1)))
+    if (
+      (zone > 0 && before !== r.s.tide.done.length) ||
+      (!handoff && r.s.tide.passed)
+    )
+      io.to(r.s.code).emit('notice', msg)
+    else notice(msg)
   })
   socket.on('disconnect', () => {
     if (!r || r.controls[i] !== c) return
     r.controls[i] = null
+    mechanisms(r.s, r.controls.map(Boolean), 0)
     save(r)
     sync(r)
     if (!r.controls.some(Boolean)) rooms.delete(r.s.code)
@@ -248,7 +286,8 @@ setInterval(() => {
     tick(s, dt)
     r.controls.forEach((c, i) => {
       if (!c) return
-      const p = s.people[i]
+      const p = s.people[i],
+        walkable = ground(s, p)
       if (c.expiry < s.time) c.dx = c.dy = 0
       let steps = dt * (p.pose === '夹到啦' ? 0.115 : 0.074)
       while (steps > 0) {
@@ -278,11 +317,16 @@ setInterval(() => {
         if (d <= len) c.path.shift()
       }
       if (c.target && !c.path.length) {
-        if (reachable(p, c.target)) c.socket.emit('arrived', c.target)
+        if (reachable(p, c.target) || nearSite(p, c.target))
+          c.socket.emit('arrived', c.target)
         c.target = ''
       }
       if (!reachable(p, 'fish')) p.bite = 0
     })
+    if (mechanisms(s, r.controls.map(Boolean), dt)) {
+      io.to(s.code).emit('notice', '双印共鸣 · 两侧石门打开，星砂 +2')
+      save(r)
+    }
     if (frame % 2 === 0) sync(r)
     if (frame % 80 === 0) save(r)
   }

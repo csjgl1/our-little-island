@@ -68,10 +68,10 @@ try {
       touchPoints: [],
     })
     await a.screenshot({ path: 'work/paired.png' })
-    await b.touchscreen.tap(413, 105)
+    await b.touchscreen.tap(413, 145)
     await b.waitForSelector('h2:text("公共仓库")')
     await b.tap('[data-do="give:1"]')
-    await a.mouse.click(627, 230)
+    await a.mouse.click(627, 264)
     await a.waitForSelector('h2:text("公共仓库")')
     await a.waitForSelector('[data-do="take:1"]:text("取 1")')
     await a.click('[data-do="take:1"]')

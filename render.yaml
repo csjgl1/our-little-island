@@ -1,9 +1,9 @@
 services:
   - type: web
-    name: our-little-island
+    name: island-moon-tide-v02
     runtime: docker
     plan: free
-    branch: feature/island-coop
+    branch: feature/moon-tide-v02
     autoDeployTrigger: 'off'
     healthCheckPath: /health
     envVars:

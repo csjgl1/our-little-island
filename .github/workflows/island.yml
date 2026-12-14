@@ -1,7 +1,7 @@
-name: Island v0.1 checks
+name: Island v0.2 checks
 on:
   push:
-    branches: [main, feature/island-coop]
+    branches: [main, feature/island-coop, feature/moon-tide-v02]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -27,6 +27,8 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit
       - name: Two Chromium sessions and mobile touch
         run: CHROMIUM="$(node -p "require('playwright').chromium.executablePath()")" npm run test:browser
+      - name: Play Moon Tide through with two touch clients and restart SQLite
+        run: CHROMIUM="$(node -p "require('playwright').chromium.executablePath()")" npm run test:cave
       - name: Protected mobile sessions and fresh-disk recovery
         run: node tests/mobile.mjs
       - name: WebKit lobby and reconnect

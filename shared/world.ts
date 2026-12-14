@@ -1,3 +1,4 @@
+import { gate, type Tide } from './tide.ts'
 export interface Point {
   x: number
   y: number
@@ -10,6 +11,8 @@ export const goods = {
   wood: '木材',
   pearl: '月光珠',
   sock: '落单的袜子',
+  shrimp: '星虾',
+  morel: '蜜菇',
 }
 export type Item = keyof typeof goods
 export type Bag = Record<Item, number>
@@ -38,6 +41,12 @@ export const recipes: {
     price: 68,
     stage: ['刷酱', '炙烤', '摆盘'],
   },
+  {
+    name: '星虾焗蜜菇',
+    cost: { shrimp: 1, morel: 1 },
+    price: 118,
+    stage: ['剥壳', '煎香', '焗烤'],
+  },
 ]
 export const furniture = [
   '小木床',
@@ -49,6 +58,7 @@ export const furniture = [
 ]
 export const poses = ['击掌', '拥抱', '牵手', '跳舞', '合影', '欢呼']
 export interface Player extends Point, Look {
+  zone: number
   name: string
   bag: Bag
   face: number
@@ -58,6 +68,7 @@ export interface Player extends Point, Look {
   cook: null | { id: number; start: number; hits: number; last: number }
 }
 export interface Island {
+  tide: Tide
   code: string
   time: number
   coins: number
@@ -83,6 +94,8 @@ export const price: Bag = {
   sauce: 12,
   pearl: 60,
   sock: 5,
+  shrimp: 24,
+  morel: 15,
 }
 export const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 export const trees = [
@@ -95,10 +108,10 @@ export const trees = [
   [412, 149],
   [363, 200],
   [336, 211],
-  [97, 196],
+  [54, 175],
 ]
 export const plots = Array.from({ length: 8 }, (_, i) => ({
-  x: 126 + 20 * (i % 4),
+  x: 78 + 23 * (i % 4),
   y: 168 + 21 * Math.floor(i / 4),
 }))
 export const spots = [
@@ -112,6 +125,7 @@ export const spots = [
   { x: 308, y: 230, label: '阿钳', id: 'crab' },
   ...plots.map((p, i) => ({ ...p, label: '菜地', id: 'plot' + i })),
   ...trees.map(([x, y], i) => ({ x, y: y + 6, label: '采集', id: 'tree' + i })),
+  gate,
 ]
 export const spot = (id: string) => spots.find((s) => s.id === id)
 export const nearest = (p: Point) =>
@@ -119,6 +133,7 @@ export const nearest = (p: Point) =>
     .filter((s) => reachable(p, s.id))
     .sort((a, b) => dist(a, p) - dist(b, p))[0]
 export function reachable(p: Point, id: string) {
+  if ('zone' in p && p.zone) return false
   const s = spot(id)
   return (
     s && dist(p, s) < (id.startsWith('plot') ? 16 : id === 'fish' ? 26 : 23)
@@ -141,7 +156,7 @@ export function walkable(x: number, y: number) {
   )
 }
 // A short grid search is only needed on tap. Both input modes pass through the same collision rules.
-export function route(start: Point, end: Point) {
+export function route(start: Point, end: Point, pass = walkable) {
   const q = [{ x: start.x, y: start.y, prev: -1 }],
     seen = new Set<number>()
   let best = 0
@@ -164,9 +179,9 @@ export function route(start: Point, end: Point) {
         key = Math.round(x) + Math.round(y) * 500
       if (
         !seen.has(key) &&
-        walkable(x, y) &&
-        walkable(a.x + dx / 2, a.y + dy / 2) &&
-        (!dx || !dy || (walkable(x, a.y) && walkable(a.x, y)))
+        pass(x, y) &&
+        pass(a.x + dx / 2, a.y + dy / 2) &&
+        (!dx || !dy || (pass(x, a.y) && pass(a.x, y)))
       ) {
         seen.add(key)
         q.push({ x, y, prev: i })

@@ -65,7 +65,7 @@ try {
   await b.fill('#code', code)
   await b.tap('[data-do=enter]')
   await Promise.all(pages.map((p) => p.waitForSelector('#room:text("2/2")')))
-  await a.touchscreen.tap(413, 105)
+  await a.touchscreen.tap(413, 145)
   await a.waitForSelector('h2:text("公共仓库")')
   await a.tap('[data-do="give:1"]')
   await a.waitForSelector('[data-do="take:1"]:text("取 1")')
