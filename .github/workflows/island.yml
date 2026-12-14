@@ -1,0 +1,33 @@
+name: Island v0.1 checks
+on:
+  push:
+    branches: [main, feature/island-coop]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  game:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Real Socket.IO clients, SQLite, backups and login
+        run: npm test
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Two Chromium sessions and mobile touch
+        run: CHROMIUM="$(node -p "require('playwright').chromium.executablePath()")" npm run test:browser
+      - name: WebKit lobby and reconnect
+        run: node tests/webkit.mjs
+      - name: Container build
+        run: docker build -t island:ci .
